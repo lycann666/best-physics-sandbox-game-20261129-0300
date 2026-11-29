@@ -1,21 +1,22 @@
-// main.js — the game loop and state machine. Modes: build (place parts on the
-// grid) → aim (set angle and power, watch the dotted arc) → flying (the stone
-// is loose and the castle is falling) → result. Scoring counts blocks knocked
-// down plus stones left over; the keep falls when its flag comes down or
-// enough of its wall is rubble.
+// main.js — the game loop and state machine. Modes: build (place parts on
+// the grid) → aim (set angle and power, watch the dotted arc) → flying
+// (the stone is loose and the castle is falling) → result. Scoring counts
+// blocks knocked down plus stones left over, and it counts live: the
+// moment a block comes down it pops a "+100" and the HUD moves. The keep
+// falls when its flag comes down or enough of its wall is rubble.
 import { createPhysicsWorld, stepPhysicsWorld, GROUND_Y } from './physics.js';
 import { levelDef, levelCount } from './levels.js';
-import { buildCastleBlocks, countDestroyedBlocks, keepFlagFallen, castleBlockCount } from './castle.js';
+import { buildCastleBlocks, countDestroyedBlocks, blockIsDestroyed, keepFlagFallen, castleBlockCount, topCastleBlocks } from './castle.js';
 import {
   createTrebuchetAssembly, addPartToAssembly, removePartFromAssembly, clearAssemblyParts,
   assemblyHasBaseAndArm, assemblyLaunchSpeed, assemblyArmTip, assemblyShakeFactor,
   countPartsOfType, canAddPart, PART_DEFS,
 } from './trebuchet.js';
-import { spawnStone, predictTrajectoryPoints, stoneIsSpent } from './projectiles.js';
-import { createParticleField, spawnImpactBurst, spawnDustBurst, updateParticles } from './particles.js';
+import { spawnStone, predictTrajectoryPoints, stoneIsSpent, createStoneTrail, recordStoneTrail, seedStoneTrail, clearStoneTrail } from './projectiles.js';
+import { createParticleField, spawnImpactBurst, spawnDustBurst, spawnRubbleChunks, spawnScorePopup, updateParticles } from './particles.js';
 import { drawScene } from './render.js';
 import { attachCanvasInput, attachKeyboardInput, resolveBuildClick, aimAngleFromPoint } from './input.js';
-import { buildToolbar, updatePartCounts, updateHud, showResultPanel, hideResultPanel, announceStatus } from './ui.js';
+import { buildToolbar, updatePartCounts, updateHud, updateHudNumbers, showResultPanel, hideResultPanel, announceStatus } from './ui.js';
 import { createSiegeAudio } from './audio.js';
 
 const canvas = document.getElementById('game');
@@ -41,8 +42,11 @@ const state = {
   result: null,
   time: 0,
   shake: 0,
+  armKick: 0,
+  stagedQuiet: false,
   trajectory: [],
   stone: null,
+  stoneTrail: createStoneTrail(),
   stoneTicks: 0,
   stoneSettled: false,
   selectedPart: 'arm',
@@ -69,6 +73,9 @@ function loadLevel(index) {
   state.levelScore = 0;
   state.result = null;
   state.stone = null;
+  state.armKick = 0;
+  state.stagedQuiet = false;
+  clearStoneTrail(state.stoneTrail);
   state.mode = 'build';
   state.particles = createParticleField();
   hideResultPanel();
@@ -91,11 +98,15 @@ function onHardImpact(pair, speed) {
   const hitY = (pair.bodyA.position.y + pair.bodyB.position.y) / 2;
   if (castleBody) {
     castleBody.plugin.hits = (castleBody.plugin.hits || 0) + 1;
-    spawnImpactBurst(state.particles, hitX, hitY, speed);
-    state.shake = Math.min(16, 4 + speed * 1.2) * assemblyShakeFactor(state.assembly);
+    // In a staged screenshot scene the tumbling blocks must not keep
+    // bursting: a fresh dust cloud every frame would bury the castle.
+    if (!state.stagedQuiet) spawnImpactBurst(state.particles, hitX, hitY, speed);
+    // A real shake on every hard hit, not just in the staged scenes:
+    // harder hits shake harder, braces steady the frame.
+    state.shake = Math.min(18, 5 + speed * 1.4) * assemblyShakeFactor(state.assembly);
     audio.playCrash(speed);
   } else if (stone && bodies.some((b) => b.label === 'ground')) {
-    spawnDustBurst(state.particles, hitX, hitY - 6, 8, 1);
+    if (!state.stagedQuiet) spawnDustBurst(state.particles, hitX, hitY - 6, 8, 1);
     audio.playStoneThud();
     state.shake = Math.max(state.shake, 3);
   } else if (stone) {
@@ -129,8 +140,10 @@ function fireStone() {
   state.stone = spawnStone(world, tip, state.aimAngle, speed);
   state.stoneTicks = 0;
   state.stoneSettled = false;
+  clearStoneTrail(state.stoneTrail);
   state.shotsLeft -= 1;
   state.shake = 6 * assemblyShakeFactor(state.assembly);
+  state.armKick = 1;
   setMode('flying');
   announceStatus('Stone away!');
 }
@@ -140,14 +153,13 @@ function settleStoneAndScore() {
     Matter.Composite.remove(world, state.stone);
     state.stone = null;
   }
+  clearStoneTrail(state.stoneTrail);
   const down = countDestroyedBlocks(state.castle.blocks);
-  const gained = (down - state.scoredDown) * 100;
-  state.blocksDown = down;
+  state.blocksDown = countPoppedBlocks(state.castle.blocks);
   state.scoredDown = down;
-  state.score += gained;
   const flagDown = keepFlagFallen(state.castle.flag);
   const need = Math.ceil(state.blockTotal * state.level.winFraction);
-  if (flagDown || state.blocksDown >= need) {
+  if (flagDown || down >= need) {
     endLevel(true, flagDown);
   } else if (state.shotsLeft <= 0) {
     endLevel(false, false);
@@ -244,12 +256,46 @@ function bindDomControls() {
   });
 }
 
+// Live scoring: a block only scores once it has stayed destroyed for 25
+// frames (~0.4 s). A block that tips for a blink and settles back where it
+// was never counted, so the score always agrees with the wreckage on
+// screen. The moment it confirms, it pops rubble and a "+100" and the
+// HUD moves — the score never waits for the stone to settle. The HUD's
+// blocks-down is the confirmed (popped) count, never the raw live count,
+// so score and blocks-down can never disagree.
+function countPoppedBlocks(blocks) {
+  let n = 0;
+  for (const block of blocks) {
+    if (block.plugin.kind !== 'flag' && block.plugin.popped) n++;
+  }
+  return n;
+}
+
+function scoreNewlyDestroyedBlocks() {
+  for (const block of state.castle.blocks) {
+    if (block.plugin.kind === 'flag' || block.plugin.popped) continue;
+    if (blockIsDestroyed(block)) {
+      block.plugin.downTicks = (block.plugin.downTicks || 0) + 1;
+      if (block.plugin.downTicks >= 25) {
+        block.plugin.popped = true;
+        state.score += 100;
+        spawnRubbleChunks(state.particles, block.position.x, block.position.y, 4);
+        spawnScorePopup(state.particles, block.position.x, block.position.y - 22, '+100');
+      }
+    } else {
+      block.plugin.downTicks = 0;
+    }
+  }
+  state.blocksDown = countPoppedBlocks(state.castle.blocks);
+}
+
 function gameLoop() {
   state.time += 1 / 60;
   if (engine) {
     stepPhysicsWorld(engine);
     if (state.stone) {
       state.stoneTicks++;
+      recordStoneTrail(state.stoneTrail, state.stone);
       if (stoneIsSpent(state.stone) || state.stoneTicks > 60 * 4) {
         if (!state.stoneSettled) {
           state.stoneSettled = true;
@@ -257,20 +303,35 @@ function gameLoop() {
         }
       }
     }
-    state.blocksDown = countDestroyedBlocks(state.castle.blocks);
+    scoreNewlyDestroyedBlocks();
+    // The flag can come down after the stone has settled — a tower that
+    // keeps crumbling for a second after the hit. If the player is back
+    // in aim mode, stone gone, and the flag is down, the keep is beaten
+    // now, not on the next shot.
+    if (state.mode === 'aim' && !state.stone && state.result === null && keepFlagFallen(state.castle.flag)) {
+      endLevel(true, true);
+    }
   }
   updateParticles(state.particles);
   if (state.shake > 0.3) state.shake *= 0.88;
   else state.shake = 0;
+  if (state.armKick > 0.02) state.armKick *= 0.9;
+  else state.armKick = 0;
+  updateHudNumbers(state);
   drawScene(ctx, state);
   requestAnimationFrame(gameLoop);
 }
 
 // ---- Staged scenes for the maker's screenshots (same code, preset states) ----
+// The HUD in every scene agrees with what the canvas shows: the score is
+// the blocks down times 100, the stones left are the stones left, and the
+// blocks-down count is the live count, so the cover never reads staged.
 function applyScene(scene) {
   if (scene === '3') {
     // Build mode: half a trebuchet, grid on, toolbar open.
     state.assembly.parts = state.assembly.parts.filter((p) => p.type === 'base' || p.type === 'arm');
+    state.selectedPart = 'counterweight';
+    buildToolbar(selectPart, state.selectedPart);
     setMode('build');
   } else if (scene === '2') {
     // A stone mid-flight with its dotted arc, fire panel, and toolbar showing.
@@ -281,44 +342,76 @@ function applyScene(scene) {
     const tip = assemblyArmTip(state.assembly, 48);
     state.stone = spawnStone(world, { x: tip.x + 170, y: 360 }, 48, 0);
     Matter.Body.setVelocity(state.stone, { x: 10, y: -5 });
+    seedStoneTrail(state.stoneTrail, state.stone, tip.x, tip.y);
     updateHud(state);
   } else if (scene === '1') {
-    // Cover: the castle mid-collapse, rubble in the air, stone inbound.
+    // Cover: the castle mid-collapse, rubble in the air, a big stone inbound
+    // with its trail, toolbar and fire panel visible. HUD matches the scene:
+    // the top of the keep is down, the score is those blocks times 100,
+    // and three stones are still in the quiver. The scene is quiet: the
+    // tumbling blocks do not burst, so no dust cloud buries the castle,
+    // and the trebuchet is built up with wheels, a second counterweight,
+    // and a sling so the machine reads as a machine.
     setMode('aim');
     state.aimAngle = 45;
     state.powerSlider = 0.7;
     refreshFireReadiness();
-    const blocks = state.castle.blocks.filter((b) => b.plugin.kind !== 'flag');
-    blocks.slice(0, 10).forEach((b, i) => {
-      Matter.Body.setPosition(b, { x: b.position.x + (i % 2 === 0 ? 26 : -20), y: b.position.y - 34 - i * 4 });
-      Matter.Body.setAngle(b, (i % 3 - 1) * 0.5);
-      Matter.Body.setVelocity(b, { x: (i % 2 === 0 ? 2 : -2), y: -3 });
+    state.trajectory = [];
+    state.stagedQuiet = true;
+    state.assembly.parts.push({ type: 'wheels', x: 220, y: 622, rot: 0, id: state.assembly.nextId++ });
+    state.assembly.parts.push({ type: 'wheels', x: 320, y: 622, rot: 0, id: state.assembly.nextId++ });
+    state.assembly.parts.push({ type: 'counterweight', x: 240, y: 560, rot: 0, id: state.assembly.nextId++ });
+    state.assembly.parts.push({ type: 'sling', x: 300, y: 540, rot: 0, id: state.assembly.nextId++ });
+    updatePartCounts(state.assembly);
+    const falling = topCastleBlocks(state.castle.blocks, 18);
+    falling.forEach((b, i) => {
+      Matter.Body.setPosition(b, { x: b.position.x + ((i % 3) - 1) * 30, y: b.position.y - 46 - (i % 4) * 12 });
+      Matter.Body.setAngle(b, ((i % 5) - 2) * 0.28);
+      Matter.Body.setVelocity(b, { x: i % 2 === 0 ? 2.5 : -2.5, y: -2.5 - (i % 3) });
       b.plugin.hits = 2;
+      b.plugin.popped = true;
     });
     Matter.Body.setPosition(state.castle.flag, { x: state.castle.flag.position.x + 30, y: state.castle.flag.position.y - 40 });
     Matter.Body.setAngle(state.castle.flag, 0.9);
+    state.blocksDown = countDestroyedBlocks(state.castle.blocks);
+    state.scoredDown = state.blocksDown;
+    state.score = state.blocksDown * 100;
+    state.shotsLeft = 3;
     const tip = assemblyArmTip(state.assembly, 45);
-    state.stone = spawnStone(world, { x: tip.x + 150, y: 300 }, 45, 0);
-    Matter.Body.setVelocity(state.stone, { x: 11, y: -5 });
-    spawnImpactBurst(state.particles, state.level.castleX, 520, 9);
-    spawnImpactBurst(state.particles, state.level.castleX - 60, 580, 7);
+    state.stone = spawnStone(world, { x: state.level.castleX - 520, y: 340 }, 45, 0);
+    Matter.Body.setVelocity(state.stone, { x: 7, y: -4 });
+    seedStoneTrail(state.stoneTrail, state.stone, tip.x, tip.y);
+    spawnImpactBurst(state.particles, state.level.castleX - 40, 540, 5);
+    spawnScorePopup(state.particles, state.level.castleX - 40, 470, '+100');
+    spawnScorePopup(state.particles, state.level.castleX + 60, 500, '+100');
+    spawnScorePopup(state.particles, state.level.castleX - 110, 440, '+100');
     state.shake = 6;
-    state.mode = 'flying';
     updateHud(state);
   } else if (scene === '4') {
-    // Result: the keep flattened, flag down, score card up.
+    // Result: the keep flattened, flag down, score card up. The rubble is
+    // spread low and wide — eleven blocks across, seven rows high, each
+    // row nudged and each block tilted a little — so it reads as a fallen
+    // heap, not a wall rebuilt. Every block is pre-popped, so the HUD
+    // counts the whole keep down.
     const blocks = state.castle.blocks.filter((b) => b.plugin.kind !== 'flag');
     blocks.forEach((b, i) => {
-      Matter.Body.setPosition(b, { x: state.level.castleX - 120 + (i % 8) * 32, y: GROUND_Y - 14 - Math.floor(i / 8) * 30 });
-      Matter.Body.setAngle(b, (i % 5 - 2) * 0.28);
+      const col = i % 11;
+      const row = Math.floor(i / 11);
+      const rowShift = row % 2 === 0 ? 0 : 12;
+      const yWobble = ((i * 7) % 9) - 4;
+      Matter.Body.setPosition(b, { x: state.level.castleX - 264 + col * 48 + rowShift, y: GROUND_Y - 17 - row * 34 + yWobble });
+      Matter.Body.setAngle(b, (i % 5 - 2) * 0.18);
       b.plugin.hits = 2;
+      b.plugin.popped = true;
     });
     Matter.Body.setPosition(state.castle.flag, { x: state.level.castleX + 40, y: GROUND_Y - 10 });
     Matter.Body.setAngle(state.castle.flag, 1.4);
-    state.blocksDown = countDestroyedBlocks(state.castle.blocks);
+    // Every block in the pile is pre-popped, so the HUD counts the whole
+    // keep down and the score is the pile times 100 before the bonus.
+    state.blocksDown = blocks.length;
+    state.scoredDown = blocks.length;
+    state.score = blocks.length * 100;
     state.shotsLeft = 2;
-    state.levelScore = state.blocksDown * 100 + state.shotsLeft * 250;
-    state.score = state.levelScore;
     endLevel(true, true);
   }
 }
@@ -338,9 +431,9 @@ function runSelfTest() {
     const canFire = state.canFire;
     fireStone();
     setTimeout(() => {
-      const down = countDestroyedBlocks(state.castle.blocks);
+      const down = countPoppedBlocks(state.castle.blocks);
       const flag = keepFlagFallen(state.castle.flag);
-      report(`SELFTEST canFire=${canFire} shotsLeft=${state.shotsLeft} blocksDown=${down} flagDown=${flag} score=${state.score} mode=${state.mode}`);
+      report(`SELFTEST canFire=${canFire} shotsLeft=${state.shotsLeft} blocksDown=${down} flagDown=${flag} score=${state.score} mode=${state.mode} trail=${state.stoneTrail.length}`);
     }, 6000);
   } catch (err) {
     report(`SELFTEST ERROR ${err.message}`);

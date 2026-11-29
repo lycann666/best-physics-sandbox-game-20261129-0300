@@ -1,9 +1,13 @@
-// projectiles.js — the stone: how it is loosed from the arm tip, how far it
-// flies, and the dotted arc the player sees before firing. The preview uses
-// the exact gravity the engine uses, so the dots tell the truth.
+// projectiles.js — the stone: how it is loosed from the arm tip, how far
+// it flies, the fading trail it leaves behind, and the dotted arc the
+// player sees before firing. The preview uses the exact gravity the
+// engine uses, so the dots tell the truth.
 import { GRAVITY_PER_TICK_SQ } from './physics.js';
 
-export const STONE_RADIUS = 14;
+// A siege stone you can actually see: 40% wider than a pebble, heavy,
+// spinning as it flies.
+export const STONE_RADIUS = 20;
+export const TRAIL_MAX = 16;
 
 export function spawnStone(world, tip, angleDeg, speed) {
   const rad = (angleDeg * Math.PI) / 180;
@@ -20,6 +24,31 @@ export function spawnStone(world, tip, angleDeg, speed) {
   });
   Matter.Composite.add(world, stone);
   return stone;
+}
+
+// The trail is a plain list of past positions, newest last, capped so a
+// long flight does not keep the whole sky. The renderer fades it out.
+export function createStoneTrail() {
+  return [];
+}
+
+export function recordStoneTrail(trail, stone) {
+  trail.push({ x: stone.position.x, y: stone.position.y });
+  while (trail.length > TRAIL_MAX) trail.shift();
+}
+
+export function seedStoneTrail(trail, stone, fromX, fromY) {
+  for (let i = TRAIL_MAX; i >= 1; i--) {
+    const t = i / TRAIL_MAX;
+    trail.push({
+      x: fromX + (stone.position.x - fromX) * (1 - t),
+      y: fromY + (stone.position.y - fromY) * (1 - t),
+    });
+  }
+}
+
+export function clearStoneTrail(trail) {
+  trail.length = 0;
 }
 
 export function predictTrajectoryPoints(tip, angleDeg, speed, maxPoints) {

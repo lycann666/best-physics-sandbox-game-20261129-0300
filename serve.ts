@@ -1,5 +1,6 @@
 // A tiny static server for local play-testing: `node serve.ts` serves game/
-// on http://localhost:8080. Standard library only; refuses paths outside game/.
+// on http://localhost:8080. Standard library only; refuses paths outside
+// game/, so a crafted URL can never walk out of the game folder.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';

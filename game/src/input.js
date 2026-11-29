@@ -1,7 +1,7 @@
-// input.js — mouse and keyboard for the yard. In build mode a click places the
-// selected part on the grid, a click on a placed part selects it, R rotates,
-// arrow keys nudge, Delete removes. In fire mode dragging on the canvas aims
-// the throw by angle. Space fires, F switches modes.
+// input.js — mouse and keyboard for the yard. In build mode a click places
+// the selected part on the grid, a click on a placed part selects it, R
+// rotates, arrow keys nudge, Delete removes. In fire mode dragging on the
+// canvas aims the throw by angle. Space fires, F switches modes.
 import { PIVOT, pointInBuildZone, snapToGrid, partAtPoint } from './trebuchet.js';
 
 export function canvasPointFromEvent(canvas, event) {
@@ -59,6 +59,7 @@ export function resolveBuildClick(assembly, point) {
   return { action: 'none' };
 }
 
+// Aim angle from the pivot to a canvas point, clamped to the slider's range.
 export function aimAngleFromPoint(point) {
   const dx = point.x - PIVOT.x;
   const dy = PIVOT.y - point.y;

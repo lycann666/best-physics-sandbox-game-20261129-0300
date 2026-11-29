@@ -1,6 +1,8 @@
 // audio.js — all sound is synthesized with WebAudio: no audio files, no
 // network. A low thump for the release, a noise crash for a castle hit, a
-// rising chime for a fallen keep, and a soft click for the toolbar.
+// rising chime for a fallen keep, and a soft click for the toolbar. The
+// context is created lazily on the first user gesture, so the page stays
+// silent until the player touches it.
 export function createSiegeAudio() {
   let ctx = null;
   function ensureContext() {
@@ -58,6 +60,7 @@ export function createSiegeAudio() {
       playTone(120, 0.25, 'sine', 0.5, 45);
       playNoise(0.15, 500, 0.2);
     },
+    // A harder hit crashes louder and lower: strength is the impact speed.
     playCrash(strength) {
       playNoise(0.5, 900, Math.min(0.6, 0.15 + strength * 0.08));
       playTone(90, 0.35, 'sine', 0.35, 40);

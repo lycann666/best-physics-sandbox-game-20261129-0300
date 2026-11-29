@@ -10,7 +10,7 @@
   body { font-family: Georgia, 'Times New Roman', serif; color: #f3e6c8; }
   #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
   #topbar {
-    display: flex; align-items: center; gap: 18px; padding: 6px 14px;
+    display: flex; align-items: center; gap: 14px; padding: 6px 14px;
     background: linear-gradient(#3a2413, #2a1a0d); border-bottom: 3px solid #8a6a2f;
     font-size: 15px; white-space: nowrap;
   }
@@ -18,6 +18,7 @@
   #topbar .sub { font-size: 12px; color: #d8b96a; font-style: italic; }
   #topbar .stat { background: #241608; border: 1px solid #8a6a2f; border-radius: 6px; padding: 3px 10px; }
   #topbar .stat b { color: #ffd97a; }
+  #topbar .goal { background: #3a2a08; border-color: #ffd97a; }
   #stage { position: relative; flex: 1; min-height: 0; }
   #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
   .panel {
@@ -73,6 +74,7 @@
     <span class="title">SIEGEWORKS</span>
     <span class="sub">Build the trebuchet. Break the castle.</span>
     <span class="stat">Level <b id="hud-level">1</b> · <span id="hud-levelname">Greenfield Keep</span></span>
+    <span class="stat goal">🎯 <b id="hud-goal">Topple the flag</b></span>
     <span class="stat">Score <b id="hud-score">0</b></span>
     <span class="stat">Stones left <b id="hud-shots">5</b></span>
     <span class="stat">Blocks down <b id="hud-down">0 / 0</b></span>
@@ -84,7 +86,7 @@
     <div id="toolbar" class="panel">
       <h2>⚒ BUILD PARTS</h2>
       <div id="part-list"></div>
-      <div class="note">Every part changes the throw: longer arm and heavier counterweight fly farther. Wheels steady the aim, the sling sharpens it, braces stop the shake.</div>
+      <div class="note">Every part changes the throw: longer arm and heavier counterweight fly farther. Wheels steady the aim, the sling sharpens it, braces stop the shake. Keys 1–6 pick parts, F switches to fire mode.</div>
       <button class="small" id="btn-clear-parts">Clear placed parts</button>
       <button class="small" id="btn-to-fire">To fire mode →</button>
     </div>

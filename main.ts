@@ -1,4 +1,4 @@
-// SIEGEWORKS — hand-in program for the make.fun physics sandbox bounty.
+// SIEGEWORKS — the hand-in program for the make.fun physics sandbox bounty.
 // It copies this repository's game/ and screenshots/ into the output folder
 // and writes the dossier.json the judge reads, using the vendored library.
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -13,6 +13,8 @@ import type { DossierCaps } from './vendor/makefun-game.ts';
 const repoRoot = fileURLToPath(new URL('.', import.meta.url));
 const outputDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// The caps the gate enforces: the dossier text budget, the screenshot
+// count and size, and the game folder's file count and byte budget.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
@@ -34,6 +36,8 @@ function listTreeNames(dir: string): string[] {
   return names.sort();
 }
 
+// A quick pre-flight pass: fail loudly before copying anything, so a bad
+// hand-in never writes a half-made /output.
 function checkInputs(): string[] {
   const problems: string[] = [];
   const gameDir = join(repoRoot, 'game');
@@ -45,6 +49,7 @@ function checkInputs(): string[] {
     const shots = readdirSync(shotsDir).filter((n) => !n.startsWith('.')).sort();
     if (shots.length < 3 || shots.length > 4) problems.push(`screenshots/ holds ${shots.length} images (need 3 or 4)`);
     for (const name of shots) {
+      if (!/\.(png|jpe?g)$/i.test(name)) problems.push(`screenshots/${name} is not a PNG or JPEG`);
       const size = statSync(join(shotsDir, name)).size;
       if (size > 262144) problems.push(`screenshots/${name} is ${size} bytes (max 262144)`);
     }

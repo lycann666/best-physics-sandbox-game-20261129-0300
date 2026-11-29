@@ -1,10 +1,13 @@
-// physics.js — sets up the Matter.js engine and world: gravity, ground, walls,
-// the fixed timestep, and a collision hook that reports hard impacts.
+// physics.js — the Matter.js engine and world for SIEGEWORKS: gravity, the
+// ground and side walls, a fixed 60 Hz step, and a collision hook that
+// reports hard impacts so the game can shake, burst, and thud.
+// The same gravity constant drives the aim preview, so the dotted arc
+// the player sees is the arc the stone really flies.
 export const WORLD_WIDTH = 1280;
 export const WORLD_HEIGHT = 720;
 export const GROUND_Y = 640;
-// Gravity acceleration per physics tick squared (Matter: gravity.y=1, scale 0.001,
-// 16.666 ms tick) — the same constant the trajectory preview uses.
+// Gravity per physics tick squared (Matter gravity.y = 1, scale 0.001,
+// 16.666 ms tick): shared with projectiles.js so preview matches flight.
 export const GRAVITY_PER_TICK_SQ = 0.001 * (1000 / 60) * (1000 / 60);
 
 export function createPhysicsWorld(onHardImpact) {
@@ -27,9 +30,7 @@ export function createPhysicsWorld(onHardImpact) {
     for (const pair of event.pairs) {
       const a = pair.bodyA;
       const b = pair.bodyB;
-      const speed = Math.hypot(
-        a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y,
-      );
+      const speed = Math.hypot(a.velocity.x - b.velocity.x, a.velocity.y - b.velocity.y);
       if (speed > 2.5) onHardImpact(pair, speed);
     }
   });

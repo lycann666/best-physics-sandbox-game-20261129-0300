@@ -6,12 +6,15 @@
 
 Built for [make.fun's "Make the best physics sandbox game" bounty](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300).
 
-![SIEGEWORKS](screenshots/1-cover.png)
-![Build](screenshots/3-build.png)
-![Fire](screenshots/2-flight.png)
+![SIEGEWORKS](screenshots/1-cover.jpg)
+![Build](screenshots/3-build.jpg)
+![Fire](screenshots/2-flight.jpg)
 
 A physics sandbox siege game: build a trebuchet part by part on the yard,
-then loose stones at a procedurally built castle and bring its keep down.
+then loose heavy stones at a procedurally built castle — a gated keep
+tower with a flag, flanked by crenellated towers — and bring the whole
+thing down. Blocks crack where they are hit, rubble tumbles, "+100" pops
+off every block that falls, and the screen shakes with each impact.
 
 ## How to play
 
@@ -19,14 +22,15 @@ then loose stones at a procedurally built castle and bring its keep down.
    counterweight, wheels, sling, brace) and click the yard to place it on
    the grid. `R` rotates, arrow keys nudge, `Del` removes. Every part changes
    the throw: a longer arm flies farther, a heavier counterweight hits
-   harder.
+   harder, wheels steady the aim, braces cut the shake.
 2. **Fire mode** — press **To fire mode** (or `F`). Drag on the yard or use
    the sliders to set the angle and power; the dotted arc shows the true
-   flight path. Press **FIRE!** (or `Space`).
+   flight path, and the stone leaves a fading trail as it flies. Press
+   **FIRE!** (or `Space`) — the arm bends with the release.
 3. **Break the keep** — knock the flag down or smash enough of the wall.
-   Score: 100 per block down, plus 250 per stone left over. Between shots
-   you can rebuild and upgrade. Three keeps, each farther, taller, and
-   heavier than the last.
+   Score: 100 per block down (counted live, the moment it falls), plus 250
+   per stone left over. Between shots you can rebuild and upgrade. Three
+   keeps, each farther, taller, and heavier than the last.
 
 ## Tech
 
@@ -35,10 +39,11 @@ then loose stones at a procedurally built castle and bring its keep down.
   `game/vendor/matter.min.js`. All game logic is original code in
   `game/src/`, one job per file: `physics.js` (engine), `trebuchet.js`
   (assembly + throw), `castle.js` (procedural castle), `projectiles.js`
-  (stone + trajectory), `particles.js` (dust/debris), `render.js` (canvas
-  art), `input.js`, `ui.js`, `audio.js` (WebAudio synth), `levels.js`,
-  `main.js` (loop + state machine).
-- Sound is synthesized with WebAudio — no audio files.
+  (stone + trail + trajectory), `particles.js` (dust/debris/sparks/rubble/
+  score popups), `render.js` (canvas art), `input.js`, `ui.js`, `audio.js`
+  (WebAudio synth), `levels.js`, `main.js` (loop + state machine).
+- Sound is synthesized with WebAudio — no audio files. All art is drawn
+  on the canvas — no image files.
 
 ## Run it
 

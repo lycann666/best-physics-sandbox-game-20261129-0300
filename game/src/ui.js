@@ -1,6 +1,8 @@
-// ui.js — the DOM around the canvas: the build toolbar, the HUD numbers, the
-// fire panel sliders, and the end-of-level result card. The canvas paints the
-// game; this file paints the words around it.
+// ui.js — the DOM around the canvas: the build toolbar, the HUD numbers,
+// the fire panel sliders, and the end-of-level result card. The canvas
+// paints the game; this file paints the words around it. The live numbers
+// (score, stones, blocks down) refresh every frame through
+// updateHudNumbers, so the HUD never lags behind the rubble.
 import { PART_DEFS } from './trebuchet.js';
 
 const PART_ORDER = ['base', 'arm', 'counterweight', 'wheels', 'sling', 'brace'];
@@ -26,13 +28,22 @@ export function updatePartCounts(assembly) {
   }
 }
 
-export function updateHud(state) {
-  document.getElementById('hud-level').textContent = String(state.levelIndex + 1);
-  document.getElementById('hud-levelname').textContent = state.level.name;
+// The numbers that move while the castle falls: called every animation
+// frame, so a block that just came down shows up at once.
+export function updateHudNumbers(state) {
   document.getElementById('hud-score').textContent = String(state.score);
   document.getElementById('hud-shots').textContent = String(state.shotsLeft);
   document.getElementById('hud-down').textContent = `${state.blocksDown} / ${state.blockTotal}`;
+}
+
+export function updateHud(state) {
+  document.getElementById('hud-level').textContent = String(state.levelIndex + 1);
+  document.getElementById('hud-levelname').textContent = state.level.name;
+  document.getElementById('hud-goal').textContent = state.levelIndex === 0
+    ? 'Topple the flag'
+    : `Topple the flag · ${Math.ceil(100 * state.level.winFraction)}% wall`;
   document.getElementById('hud-mode').textContent = state.mode.toUpperCase();
+  updateHudNumbers(state);
   const hint = document.getElementById('hint');
   if (state.mode === 'build') {
     hint.textContent = 'Build mode — pick a part, click the yard to place it. R rotates, arrows nudge, Del removes.';

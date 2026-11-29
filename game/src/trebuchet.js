@@ -1,7 +1,8 @@
-// trebuchet.js — the player's machine. Parts are placed on the yard grid; each
-// part type changes the throw in a predictable way, so a build is a plan, not
-// a guess. The assembly also knows its pivot, its arm tip (where the stone
-// leaves), and the launch speed a given angle and power produce.
+// trebuchet.js — the player's siege machine. Parts are placed on the yard
+// grid; every part type changes the throw in a way the player can predict,
+// so a build is a plan, not a guess. The assembly also knows its pivot,
+// its arm tip (where the stone leaves), and the launch speed a given
+// angle and power slider produce.
 export const PIVOT = { x: 270, y: 560 };
 export const GRID = 20;
 export const BUILD_ZONE = { x0: 40, y0: 380, x1: 480, y1: 640 };
@@ -82,7 +83,7 @@ export function assemblyHasBaseAndArm(assembly) {
   return countPartsOfType(assembly, 'base') >= 1 && countPartsOfType(assembly, 'arm') >= 1;
 }
 
-// Total throw power: the base machine throws at 100, parts add on top.
+// Total throw power: the bare machine throws at 100, parts add on top.
 export function assemblyThrowPower(assembly) {
   let power = 100;
   for (const part of assembly.parts) power += PART_DEFS[part.type].power;
@@ -93,6 +94,7 @@ export function assemblyArmLength(assembly) {
   return 95 + 18 * countPartsOfType(assembly, 'arm');
 }
 
+// Braces steady the frame: each one cuts the shake of firing and impacts.
 export function assemblyShakeFactor(assembly) {
   return Math.max(0.35, 1 - 0.22 * countPartsOfType(assembly, 'brace'));
 }
@@ -110,6 +112,12 @@ export function assemblyArmTip(assembly, angleDeg) {
     x: PIVOT.x + Math.cos(rad) * len,
     y: PIVOT.y - Math.sin(rad) * len,
   };
+}
+
+// Where the sling hangs from the arm tip, for the renderer to draw its ropes.
+export function assemblySlingHang(assembly, angleDeg) {
+  const tip = assemblyArmTip(assembly, angleDeg);
+  return { x: tip.x, y: tip.y + 14 };
 }
 
 export function partAtPoint(assembly, x, y) {

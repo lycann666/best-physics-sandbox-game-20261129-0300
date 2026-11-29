@@ -1,7 +1,7 @@
-// levels.js — the three siege grounds. Each level names its keep, how many stones
-// the player gets, how far and tall the castle stands, and how heavy its blocks are.
-// Later castles stand farther away, taller, and heavier, so the trebuchet must be
-// rebuilt stronger between shots to reach them.
+// levels.js — the three siege grounds of SIEGEWORKS. Each level names its
+// keep, hands the player a quiver of stones, and stands its castle farther
+// away, taller, and heavier than the last, so the trebuchet has to be
+// rebuilt stronger between shots to reach it.
 export const LEVEL_DEFS = [
   {
     index: 0,
@@ -53,4 +53,9 @@ export function levelDef(index) {
 
 export function levelCount() {
   return LEVEL_DEFS.length;
+}
+
+// The goal line the HUD and the result card read out for a level.
+export function levelGoalText(level) {
+  return `Topple the flag or smash ${Math.ceil(100 * level.winFraction)}% of the wall — ${level.shots} stones.`;
 }
