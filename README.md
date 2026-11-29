@@ -1,8 +1,14 @@
 # SIEGEWORKS — Build the trebuchet. Break the castle.
 
-![SIEGEWORKS](screenshots/1-cover.jpg)
-![Build](screenshots/3-build.jpg)
-![Fire](screenshots/2-flight.jpg)
+[![make.fun · best-physics-sandbox-game-20261129-0300](https://make.fun/badge/best-physics-sandbox-game-20261129-0300.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![rank](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/lycann666/best-physics-sandbox-game-20261129-0300/rank.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+[![reward](https://make.fun/badge/best-physics-sandbox-game-20261129-0300/lycann666/best-physics-sandbox-game-20261129-0300/reward.svg)](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300?utm_source=github&utm_medium=readme&utm_campaign=best-physics-sandbox-game-20261129-0300)
+
+Built for [make.fun's "Make the best physics sandbox game" bounty](https://make.fun/bounty/best-physics-sandbox-game-20261129-0300).
+
+![SIEGEWORKS](screenshots/1-cover.png)
+![Build](screenshots/3-build.png)
+![Fire](screenshots/2-flight.png)
 
 A physics sandbox siege game: build a trebuchet part by part on the yard,
 then loose stones at a procedurally built castle and bring its keep down.
