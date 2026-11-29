@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>SIEGEWORKS — Build the trebuchet. Break the castle.</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1c130c; }
+  body { font-family: Georgia, 'Times New Roman', serif; color: #f3e6c8; }
+  #wrap { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #topbar {
+    display: flex; align-items: center; gap: 18px; padding: 6px 14px;
+    background: linear-gradient(#3a2413, #2a1a0d); border-bottom: 3px solid #8a6a2f;
+    font-size: 15px; white-space: nowrap;
+  }
+  #topbar .title { font-size: 22px; font-weight: bold; letter-spacing: 2px; color: #ffd97a; }
+  #topbar .sub { font-size: 12px; color: #d8b96a; font-style: italic; }
+  #topbar .stat { background: #241608; border: 1px solid #8a6a2f; border-radius: 6px; padding: 3px 10px; }
+  #topbar .stat b { color: #ffd97a; }
+  #stage { position: relative; flex: 1; min-height: 0; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+  .panel {
+    position: absolute; background: rgba(32, 20, 8, 0.92); border: 2px solid #8a6a2f;
+    border-radius: 10px; padding: 10px; box-shadow: 0 4px 18px rgba(0,0,0,0.5);
+  }
+  #toolbar { left: 10px; top: 10px; width: 208px; }
+  #toolbar h2, #firepanel h2 { margin: 0 0 8px 0; font-size: 15px; color: #ffd97a; letter-spacing: 1px; }
+  .part {
+    display: block; width: 100%; text-align: left; margin: 4px 0; padding: 7px 9px;
+    background: #4a2f14; color: #f3e6c8; border: 1px solid #8a6a2f; border-radius: 7px;
+    font-family: inherit; font-size: 13px; cursor: pointer;
+  }
+  .part:hover { background: #5d3c1a; }
+  .part.selected { background: #8a5a1d; border-color: #ffd97a; outline: 2px solid #ffd97a; }
+  .part small { display: block; color: #d8b96a; font-size: 11px; }
+  .part .count { float: right; color: #ffd97a; font-weight: bold; }
+  #toolbar .note { font-size: 11px; color: #cbb27a; margin-top: 8px; line-height: 1.4; }
+  #firepanel { left: 50%; bottom: 10px; transform: translateX(-50%); width: 520px; text-align: center; }
+  #firepanel label { font-size: 13px; margin: 0 6px; }
+  #firepanel input[type=range] { width: 130px; vertical-align: middle; accent-color: #c9962e; }
+  button.big {
+    font-family: inherit; font-size: 16px; font-weight: bold; letter-spacing: 1px;
+    background: linear-gradient(#c9962e, #8a5a1d); color: #fff8e0;
+    border: 2px solid #ffd97a; border-radius: 8px; padding: 8px 18px; cursor: pointer; margin: 4px;
+  }
+  button.big:hover { filter: brightness(1.15); }
+  button.big:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.small {
+    font-family: inherit; font-size: 13px; background: #4a2f14; color: #f3e6c8;
+    border: 1px solid #8a6a2f; border-radius: 6px; padding: 6px 10px; cursor: pointer; margin: 2px;
+  }
+  button.small:hover { background: #5d3c1a; }
+  #hint {
+    position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+    background: rgba(32, 20, 8, 0.85); border: 1px solid #8a6a2f; border-radius: 20px;
+    padding: 5px 16px; font-size: 13px; font-style: italic; color: #ffe9ad; pointer-events: none;
+  }
+  #result {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 460px; text-align: center; padding: 26px 20px; display: none;
+  }
+  #result h2 { margin: 0 0 6px 0; font-size: 34px; color: #ffd97a; letter-spacing: 2px; }
+  #result p { margin: 6px 0; font-size: 15px; }
+  #result .score { font-size: 22px; color: #ffd97a; font-weight: bold; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #selftest { position: absolute; left: 0; bottom: 0; font-size: 10px; color: #fff; background: #000; padding: 2px 6px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="topbar">
+    <span class="title">SIEGEWORKS</span>
+    <span class="sub">Build the trebuchet. Break the castle.</span>
+    <span class="stat">Level <b id="hud-level">1</b> · <span id="hud-levelname">Greenfield Keep</span></span>
+    <span class="stat">Score <b id="hud-score">0</b></span>
+    <span class="stat">Stones left <b id="hud-shots">5</b></span>
+    <span class="stat">Blocks down <b id="hud-down">0 / 0</b></span>
+    <span class="stat">Mode <b id="hud-mode">BUILD</b></span>
+  </div>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720" aria-label="SIEGEWORKS physics sandbox: build a trebuchet and knock down the castle"></canvas>
+    <div id="hint">Build mode — pick a part, click the yard to place it. R rotates, arrows nudge, Del removes.</div>
+    <div id="toolbar" class="panel">
+      <h2>⚒ BUILD PARTS</h2>
+      <div id="part-list"></div>
+      <div class="note">Every part changes the throw: longer arm and heavier counterweight fly farther. Wheels steady the aim, the sling sharpens it, braces stop the shake.</div>
+      <button class="small" id="btn-clear-parts">Clear placed parts</button>
+      <button class="small" id="btn-to-fire">To fire mode →</button>
+    </div>
+    <div id="firepanel" class="panel" style="display:none">
+      <h2>🏹 FIRE CONTROL</h2>
+      <label>Angle <b id="angle-val">45°</b><br><input id="angle" type="range" min="25" max="70" value="45"></label>
+      <label>Power <b id="power-val">75%</b><br><input id="power" type="range" min="40" max="100" value="75"></label>
+      <button class="big" id="btn-fire">🔥 FIRE!</button>
+      <button class="small" id="btn-to-build">← Rebuild</button>
+      <div style="font-size:12px;color:#d8b96a;margin-top:4px">Drag on the yard to aim, or use the sliders. Space fires.</div>
+    </div>
+    <div id="result" class="panel"></div>
+    <div id="selftest"></div>
+  </div>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script src="./vendor/matter.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
